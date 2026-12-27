@@ -50,8 +50,8 @@ The program uses no browser today. These apply if a browser lane is added.
 ## Commands
 
 ```sh
-uv sync && bun install   # bun is for Maersk only; also needs bwrap
-uv run pytest            # offline, made-up replies only; Maersk helper tests skip without bun/bwrap
+uv sync && bun install   # bun and bwrap are required (Maersk)
+uv run pytest            # offline, made-up replies only
 uv run ruff check .
 uv run mypy
 uv run tracker track <number> [carrier]

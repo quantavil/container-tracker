@@ -69,8 +69,6 @@ uv run ruff check .
 uv run mypy
 ```
 
-The Maersk helper tests are skipped unless Bun, `bwrap` and `node_modules` are present.
-
 ## License
 
 [MIT + No Capture (MITNC-1.1)](LICENSE): MIT-style, except for AI labs that meet the exclusion

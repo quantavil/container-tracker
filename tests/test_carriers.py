@@ -1,7 +1,6 @@
 """Offline tests. The replies are made up, shaped like the real ones."""
 
 import json
-import shutil
 from pathlib import Path
 
 import pytest
@@ -166,17 +165,12 @@ def test_maersk_unreadable_event_is_unavailable(change: dict[str, str]) -> None:
         maersk.parse({"containers": [box]}, MAERSK_NUMBER)
 
 
-SANDBOX_READY = bool(shutil.which("bun") and shutil.which("bwrap") and (maersk.NODE_MODULES / "jsdom").is_dir())
-
-
-@pytest.mark.skipif(not SANDBOX_READY, reason="needs bun, bwrap and `bun install`")
 def test_maersk_helper_returns_a_token_only_when_the_page_makes_one() -> None:
     assert maersk._telemetry("<html></html>", "", "window.bmak = {get_telemetry: () => 'TOKEN'}") == "TOKEN"
     with pytest.raises(Unavailable, match="gave no token"):
         maersk._telemetry("<html></html>", "", "window.bmak = {get_telemetry: () => undefined}")
 
 
-@pytest.mark.skipif(not SANDBOX_READY, reason="needs bun, bwrap and `bun install`")
 def test_maersk_page_script_cannot_see_the_home_directory_or_environment() -> None:
     home = json.dumps(str(Path.home()))
     script = """window.bmak = {get_telemetry() {
