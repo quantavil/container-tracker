@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from ..model import Result
-from . import evergreen, hmm, msc, one
+from . import evergreen, hmm, maersk, msc, one
 
 
 @dataclass(frozen=True)
@@ -21,13 +21,10 @@ CARRIERS = {
     "msc": Carrier("MSC", msc.PAGE, ("MSCU", "MSDU", "MSMU", "MSNU"), msc.lookup),
     "hmm": Carrier("HMM", hmm.BASE + "TrackNTrace.do", ("HMMU", "HDMU"), hmm.lookup),
     "one": Carrier("ONE", "https://ecomm.one-line.com/one-ecom/manage-shipment/cargo-tracking", ("ONEU",), one.lookup),
-    "maersk": Carrier(
-        "Maersk", "https://www.maersk.com/tracking/{number}", ("MAEU", "MSKU", "MRKU"),
-        reason="Akamai needs a real browser",
-    ),
+    "maersk": Carrier("Maersk", maersk.URL, ("MAEU", "MSKU", "MRKU"), maersk.lookup),
     "hapag": Carrier(
         "Hapag-Lloyd", "https://www.hapag-lloyd.com/solutions/tracking/#/{number}", ("HLXU", "HLCU", "HLBU"),
-        reason="Cloudflare challenge",
+        reason="Cloudflare Turnstile; official API needs a subscription",
     ),
     "cma": Carrier(
         "CMA CGM", "https://www.cma-cgm.com/ebusiness/tracking/search", ("CMAU",), reason="DataDome captcha",

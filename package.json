@@ -1,0 +1,7 @@
+{
+  "name": "container-tracker",
+  "private": true,
+  "dependencies": {
+    "jsdom": "24"
+  }
+}

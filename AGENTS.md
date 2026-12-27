@@ -16,6 +16,11 @@ Chosen by the owner on 2026-12-28.
 - Python 3.12+ with `uv` for packages (`uv add`, never `pip`; no pinned versions by hand).
 - Runtime dependencies: `curl_cffi` (browser-like requests) and `selectolax` (HTML). Everything
   else is the standard library: `sqlite3`, `http.server`, `argparse`, `dataclasses`.
+- Maersk's Akamai telemetry helper is the exception: Bun + `jsdom` 24 (`bun install`; JS deps in
+  `package.json` / `bun.lock`). Keep jsdom on 24.x: 31.x fails under Bun with
+  `undiciInterceptors.decompress is not a function`. `carriers/maersk_telemetry.mjs` is fed the
+  page HTML and Akamai scripts on stdin by `carriers/maersk.py`. Always run it in the `bwrap`
+  sandbox: jsdom does not contain page scripts.
 - The system `curl` for HMM only, which resets `curl_cffi`.
 - Check current docs (Context7) before using a library API.
 - `agent-browser` is for agents inspecting sites, not for the program. Close it afterwards.
@@ -45,7 +50,8 @@ The program uses no browser today. These apply if a browser lane is added.
 ## Commands
 
 ```sh
-uv run pytest            # offline, made-up replies only
+uv sync && bun install   # bun is for Maersk only; also needs bwrap
+uv run pytest            # offline, made-up replies only; Maersk helper tests skip without bun/bwrap
 uv run ruff check .
 uv run mypy
 uv run tracker track <number> [carrier]

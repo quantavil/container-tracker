@@ -5,10 +5,12 @@ containers keep their move history.
 
 ## Setup
 
-Needs [uv](https://docs.astral.sh/uv/) and `curl` with HTTP/2.
+Needs [uv](https://docs.astral.sh/uv/) and `curl` with HTTP/2. Maersk also needs [Bun](https://bun.sh/)
+and `bwrap` (bubblewrap), which sandboxes its telemetry helper.
 
 ```sh
 uv sync
+bun install
 ```
 
 ## Use
@@ -33,7 +35,9 @@ The web page takes one or many numbers. Click a row to see its history.
 | MSC | Looked up | An unknown number shows as `unavailable` |
 | HMM | Looked up with the system `curl` | Only "invalid number" is understood; a real reply is saved for writing the parser |
 | ONE | Looked up | None |
-| Maersk, Hapag-Lloyd, CMA CGM | Link to the carrier's page | Bot protection |
+| Maersk | Looked up | Mints Akamai telemetry with Bun + jsdom in a `bwrap` sandbox; needs `bun install` |
+| Hapag-Lloyd | Link to the carrier's page | Cloudflare Turnstile; official API needs a subscription |
+| CMA CGM | Link to the carrier's page | DataDome captcha |
 
 ## Results
 
@@ -64,6 +68,8 @@ uv run pytest        # offline, made-up replies
 uv run ruff check .
 uv run mypy
 ```
+
+The Maersk helper tests are skipped unless Bun, `bwrap` and `node_modules` are present.
 
 ## License
 
