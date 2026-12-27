@@ -1,0 +1,32 @@
+[project]
+name = "container-tracker"
+version = "0.1.0"
+description = "Personal shipping container tracker"
+requires-python = ">=3.12"
+license = "LicenseRef-MITNC-1.1"
+license-files = ["LICENSE"]
+dependencies = [
+    "curl-cffi>=0.17.1",
+    "selectolax>=1.0.2",
+]
+
+[project.scripts]
+tracker = "container_tracker.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 120
+
+[tool.mypy]
+strict = true
+packages = ["container_tracker"]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]

@@ -1,0 +1,55 @@
+# AGENTS.md: container-tracker
+
+Tracks shipping containers across carriers. Container numbers today; B/L and bookings later.
+Licensed MIT + No Capture, MITNC-1.1 (`LICENSE`). Use is in `README.md`.
+
+## Hard rules
+
+- **₹0.** No paid APIs, aggregators, hosting or Firecrawl. Nothing that asks for a card.
+- **Never invent data.** `not_found`, `unavailable` and `manual` are different outcomes. A
+  block, timeout or unreadable page is never `not_found`.
+
+## Stack
+
+Chosen by the owner on 2026-12-28.
+
+- Python 3.12+ with `uv` for packages (`uv add`, never `pip`; no pinned versions by hand).
+- Runtime dependencies: `curl_cffi` (browser-like requests) and `selectolax` (HTML). Everything
+  else is the standard library: `sqlite3`, `http.server`, `argparse`, `dataclasses`.
+- The system `curl` for HMM only, which resets `curl_cffi`.
+- Check current docs (Context7) before using a library API.
+- `agent-browser` is for agents inspecting sites, not for the program. Close it afterwards.
+
+## Browser facts
+
+The program uses no browser today. These apply if a browser lane is added.
+
+- Browser binary: `~/.local/bin/cloakbrowser-chrome` (CloakBrowser), with
+  `--fingerprint-platform=windows`.
+- The free tier has **one concurrent seat shared by both machines**. A process that exits
+  without closing the browser leaks it for about 4 minutes, and the next launch
+  fails with `Chrome process closed the pipe`. Close on every exit path, including signals.
+- Use an ephemeral or project-owned data directory, never the logged-in
+  `~/.local/share/agent-browser/profile`, and no extensions (the ad blocker blocks Hapag).
+
+## Code conventions
+
+- One module per carrier in `src/container_tracker/carriers/`, each with a pure `parse()` and a
+  thin `lookup()`, registered in `carriers/__init__.py`.
+- Parsers validate the reply shape and raise `Unavailable` on anything unexpected.
+- Only carrier modules know carrier field names; everything else uses `model.py`.
+- Keep dates as the carrier's local date and time. Do not invent time zones.
+- Full type hints, mypy strict. Small files, no speculative abstraction.
+- Test fixtures are made up. Never commit a captured reply.
+
+## Commands
+
+```sh
+uv run pytest            # offline, made-up replies only
+uv run ruff check .
+uv run mypy
+uv run tracker track <number> [carrier]
+uv run tracker serve     # http://127.0.0.1:8765
+```
+
+A carrier is "working" only after a live lookup returned real data that the parser read.

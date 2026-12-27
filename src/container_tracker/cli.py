@@ -1,0 +1,96 @@
+"""tracker track|list|refresh|remove|serve"""
+
+import argparse
+import json
+import sys
+import time
+from dataclasses import asdict
+
+from . import iso6346
+from .carriers import CARRIERS
+from .model import Result
+from .paths import data_dir
+from .server import make_server
+from .store import Store
+from .tracker import lookup
+
+
+def show(result: Result, history: bool = True) -> None:
+    print(f"{result.number}  {result.carrier}  {result.outcome}")
+    if result.outcome == "found":
+        print(f"  {result.status} | {result.location} | {result.date}")
+        print(f"  ETA {result.eta or '-'} | POD {result.pod or '-'} | vessel {result.vessel or '-'}")
+        for event in result.events if history else []:
+            planned = " (planned)" if event.planned else ""
+            print(f"    {event.date}  {event.name} | {event.location}{planned}")
+    if result.reason:
+        print(f"  {result.reason}")
+    if result.outcome != "found" and result.link:
+        print(f"  {result.link}")
+
+
+def arguments() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="tracker", description="Track shipping containers.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    track = commands.add_parser("track", help="look up one container")
+    track.add_argument("number")
+    track.add_argument("carrier", nargs="?", choices=list(CARRIERS))
+    track.add_argument("--json", action="store_true")
+    commands.add_parser("list", help="show saved containers")
+    commands.add_parser("refresh", help="recheck saved containers that are not delivered")
+    commands.add_parser("remove", help="forget a container").add_argument("number")
+    serve = commands.add_parser("serve", help="start the local web page")
+    serve.add_argument("--port", type=int, default=8765)
+    return parser
+
+
+def track(store: Store, args: argparse.Namespace) -> int:
+    try:
+        result = lookup(store, args.number, args.carrier)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps(asdict(result), indent=2))
+    else:
+        show(result)
+    return 2 if result.outcome == "unavailable" else 0
+
+
+def refresh(store: Store, args: argparse.Namespace) -> int:
+    pending = [saved for saved in store.all() if not saved["delivered"]]
+    status = 0
+    for index, saved in enumerate(pending):
+        if index:
+            time.sleep(5)  # polite traffic
+        result = lookup(store, saved["number"], saved["carrier"])
+        show(result, history=False)
+        if result.outcome == "unavailable":
+            status = 2
+    return status
+
+
+def serve(store: Store, args: argparse.Namespace) -> None:
+    with make_server(store, args.port) as server:
+        print(f"http://127.0.0.1:{server.server_port}", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+def main() -> None:
+    args = arguments().parse_args()
+    store = Store(data_dir() / "tracker.db")
+    if args.command == "track":
+        sys.exit(track(store, args))
+    elif args.command == "refresh":
+        sys.exit(refresh(store, args))
+    elif args.command == "serve":
+        serve(store, args)
+    elif args.command == "remove":
+        store.remove(iso6346.normalize(args.number))
+    else:
+        for saved in store.all():
+            print(f"{saved['number']}  {saved['carrier']}  {saved['status']} | {saved['location']} | "
+                  f"ETA {saved['eta'] or '-'} | checked {saved['checked_at']}")

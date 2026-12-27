@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Container tracker</title>
+<style>
+  :root { color-scheme: light dark; --line: color-mix(in srgb, CanvasText 15%, transparent); }
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 68rem; margin: 2rem auto; padding: 0 1rem; }
+  textarea, select, button { font: inherit; padding: .45rem .7rem; border: 1px solid var(--line); border-radius: 6px; }
+  textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; }
+  .bar { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin: .5rem 0 1rem; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tbody tr.row { cursor: pointer; }
+  .planned { opacity: .55; }
+  .unavailable, .manual, .not_found { color: light-dark(#8a4b00, #ffb454); }
+  ul { margin: 0; padding-left: 1.2rem; }
+</style>
+<h1>Container tracker</h1>
+<textarea id="numbers" rows="3" placeholder="One or more container numbers"></textarea>
+<div class="bar">
+  <select id="carrier">
+    <option value="">Find the carrier</option>
+    <!--carriers-->
+  </select>
+  <button id="track">Track</button>
+  <button id="refresh">Refresh saved</button>
+  <span id="progress" role="status"></span>
+</div>
+<div class="scroll">
+  <table>
+    <thead><tr><th>Container</th><th>Carrier</th><th>Status</th><th>Location</th><th>Date</th><th>ETA</th><th>Vessel</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+<script>
+  const $ = id => document.getElementById(id);
+  const shipments = new Map();
+  const open = new Set();
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text != null) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function render() {
+    $("rows").replaceChildren(...[...shipments.values()].flatMap(s => {
+      const row = element("tr", null, "row");
+      const found = s.outcome === "found";
+      row.append(element("td", s.number), element("td", s.carrier));
+      const status = element("td", found ? s.status : `${s.outcome.replace("_", " ")}: ${s.reason ?? ""}`, s.outcome);
+      if (!found && s.link) {
+        const link = element("a", " open carrier page");
+        link.href = s.link; link.target = "_blank"; link.rel = "noreferrer";
+        status.append(link);
+      }
+      row.append(status, ...[s.location, s.date, s.eta, s.vessel].map(v => element("td", v ?? "-")));
+      row.onclick = () => { open.has(s.number) ? open.delete(s.number) : open.add(s.number); render(); };
+      if (!open.has(s.number) || !s.events?.length) return [row];
+      const list = element("ul");
+      list.append(...s.events.map(e => element("li",
+        `${e.date}: ${e.name}, ${e.location}${e.vessel ? ", " + e.vessel : ""}${e.planned ? " (planned)" : ""}`,
+        e.planned ? "planned" : "")));
+      const cell = element("td");
+      cell.colSpan = 7; cell.append(list);
+      const detail = element("tr");
+      detail.append(cell);
+      return [row, detail];
+    }));
+  }
+
+  async function track(numbers, carrier) {
+    $("track").disabled = $("refresh").disabled = true;
+    const errors = [];
+    for (const [i, [number, pick]] of numbers.map(n => [n, carrier(n)]).entries()) {
+      $("progress").textContent = `Checking ${number} (${i + 1} of ${numbers.length})`;
+      try {
+        const response = await fetch("/api/track", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ number, carrier: pick }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error);
+        // A failed recheck keeps the last good answer on screen.
+        if (result.outcome === "found" || shipments.get(result.number)?.outcome !== "found") shipments.set(result.number, result);
+        else errors.push(`${result.number}: ${result.outcome}, showing the last answer`);
+      } catch (error) {
+        errors.push(error.message);
+      }
+      render();
+    }
+    $("progress").textContent = errors.join("; ");
+    $("track").disabled = $("refresh").disabled = false;
+  }
+
+  $("track").onclick = () => track($("numbers").value.split(/[\n,;]+/).map(n => n.trim()).filter(Boolean),
+    () => $("carrier").value);
+  $("refresh").onclick = () => track([...shipments.values()].filter(s => s.outcome === "found" && !s.delivered).map(s => s.number),
+    n => shipments.get(n).carrier);
+
+  fetch("/api/shipments").then(r => r.json()).then(saved => { saved.forEach(s => shipments.set(s.number, s)); render(); });
+</script>
