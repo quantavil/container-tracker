@@ -74,8 +74,16 @@ def test_owner_code_is_asked_first(store: Store, calls: list[str]) -> None:
 
 
 def test_manual_owner_code_asks_nobody(store: Store, calls: list[str]) -> None:
-    result = lookup(store, "CMAU0000005")
+    result = lookup(store, "ZIMU0000000")
     assert result.outcome == "manual" and calls == []
+
+
+def test_browser_carriers_are_asked_last_unless_hinted(store: Store, calls: list[str]) -> None:
+    lookup(store, NUMBER)
+    assert calls[-2:] == ["hapag", "cma"]
+    calls.clear()
+    lookup(store, "CMAU0000005")
+    assert calls[0] == "cma" and calls[-1] == "hapag"
 
 
 def test_history_accumulates_and_failure_keeps_it(store: Store, monkeypatch: pytest.MonkeyPatch) -> None:

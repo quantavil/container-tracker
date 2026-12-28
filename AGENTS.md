@@ -27,7 +27,8 @@ Chosen by the owner on 2026-12-28.
 
 ## Browser facts
 
-The program uses no browser today. These apply if a browser lane is added.
+`browser.py` drives CloakBrowser over the CDP pipe, for Hapag-Lloyd and CMA CGM only. Neither
+works with `curl_cffi` or jsdom (403 on the page itself, checked 2026-12-28).
 
 - Browser binary: `~/.local/bin/cloakbrowser-chrome` (CloakBrowser), with
   `--fingerprint-platform=windows`.
@@ -36,6 +37,11 @@ The program uses no browser today. These apply if a browser lane is added.
   fails with `Chrome process closed the pipe`. Close on every exit path, including signals.
 - Use an ephemeral or project-owned data directory, never the logged-in
   `~/.local/share/agent-browser/profile`, and no extensions (the ad blocker blocks Hapag).
+- Chrome finds the user's fonts through `XDG_DATA_HOME`. To test with a throwaway data folder,
+  link `fonts` into it, or Cloudflare blocks Hapag.
+- A few refused non-browser requests to CMA CGM got the whole IP a DataDome captcha. Do not probe
+  it in bursts.
+- CMA CGM result pages echo the visitor's IP address. Delete captures after use.
 
 ## Code conventions
 

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import signal
 import sys
 import time
 from dataclasses import asdict
@@ -81,6 +82,8 @@ def serve(store: Store, args: argparse.Namespace) -> None:
 
 def main() -> None:
     args = arguments().parse_args()
+    for stop in (signal.SIGTERM, signal.SIGHUP):  # exit normally, so an open browser is closed
+        signal.signal(stop, lambda number, frame: sys.exit(128 + number))
     store = Store(data_dir() / "tracker.db")
     if args.command == "track":
         sys.exit(track(store, args))

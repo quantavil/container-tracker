@@ -24,13 +24,13 @@ def _ask(name: str, number: str) -> Result:
 
 
 def _search(number: str, saved: Result | None) -> Result:
-    """Try the saved or hinted carrier first, then every other one with a lookup."""
+    """Try the saved or hinted carrier first, then the others, the ones needing a browser last."""
     hint = next((name for name, c in CARRIERS.items() if number[:4] in c.prefixes), None)
     first = saved.carrier if saved else hint
     if first and CARRIERS[first].lookup is None:
         return _ask(first, number)
     names = [name for name, c in CARRIERS.items() if c.lookup]
-    names.sort(key=lambda name: name != first)
+    names.sort(key=lambda name: (name != first, CARRIERS[name].browser))
     missed: list[str] = []
     failed: list[str] = []
     for name in names:

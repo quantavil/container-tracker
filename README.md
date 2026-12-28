@@ -13,6 +13,19 @@ uv sync
 bun install
 ```
 
+### CloakBrowser, for Hapag-Lloyd and CMA CGM
+
+Both refuse plain requests and jsdom, so they are looked up in
+[CloakBrowser](https://github.com/CloakHQ/CloakBrowser), run headless in a throwaway profile. The
+other carriers work without it.
+
+- The tracker starts `~/.local/bin/cloakbrowser-chrome`. Install CloakBrowser and put an executable
+  there that runs its browser and passes the arguments on.
+- Install the Microsoft fonts where your user can see them (for example `~/.local/share/fonts`).
+  The browser presents itself as Windows, and without them Cloudflare blocked Hapag-Lloyd.
+- CloakBrowser's free tier runs one browser at a time. While it is in use elsewhere, these two
+  show `unavailable`.
+
 ## Use
 
 ```sh
@@ -36,8 +49,15 @@ The web page takes one or many numbers. Click a row to see its history.
 | HMM | Looked up with the system `curl` | Only "invalid number" is understood; a real reply is saved for writing the parser |
 | ONE | Looked up | None |
 | Maersk | Looked up | Mints Akamai telemetry with Bun + jsdom in a `bwrap` sandbox; needs `bun install` |
-| Hapag-Lloyd | Link to the carrier's page | Cloudflare Turnstile; official API needs a subscription |
-| CMA CGM | Link to the carrier's page | DataDome captcha |
+| COSCO | Looked up | Gives only the latest status, and never marks a box delivered |
+| Yang Ming | Looked up | None |
+| PIL | Looked up | Moves it has no date for are left out |
+| Hapag-Lloyd | Looked up in CloakBrowser | Takes about 15 seconds |
+| CMA CGM | Looked up in CloakBrowser | After repeated blocked requests it shows a captcha, which is not solved: `unavailable` for a while. Boxes returned more than 15 days ago show as `not_found` |
+| ZIM, OOCL, Wan Hai | Link to the carrier's page | They ask for a human check, which is not solved |
+
+When you name no carrier, the one matching the number's owner code is asked first, and the two that
+need CloakBrowser are asked last.
 
 ## Results
 
