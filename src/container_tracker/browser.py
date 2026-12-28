@@ -11,6 +11,7 @@ import select
 import signal
 import subprocess
 import tempfile
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -29,11 +30,42 @@ TIMEOUT = 45.0
 
 Message = dict[str, Any]
 
+_open = threading.Lock()  # held while a browser is running
+_stopping = threading.Event()
+
+
+def shutdown() -> None:
+    """Before exiting with lookup threads running: close any open browser and start no more."""
+    _stopping.set()
+    if _open.acquire(timeout=20):
+        _open.release()
+
 
 class Browser:
     """One tab in a throwaway profile. Use it as a context manager."""
 
+    _tab: str | None
+
     def __enter__(self) -> Self:
+        _open.acquire()
+        try:
+            self._start()
+        except BaseException:
+            _open.release()
+            raise
+        try:
+            target = self._command("Target.createTarget", url="about:blank")["targetId"]
+            self._tab = self._command("Target.attachToTarget", targetId=target, flatten=True)["sessionId"]
+            self._command("Page.enable")
+            self._command("Network.enable")
+        except BaseException:
+            self.__exit__()
+            raise
+        return self
+
+    def _start(self) -> None:
+        if _stopping.is_set():
+            raise Unavailable("stopping")
         if not BINARY.is_file():
             raise Unavailable(f"CloakBrowser is not installed at {BINARY}")
         self._profile = tempfile.TemporaryDirectory(prefix="tracker-browser-", ignore_cleanup_errors=True)
@@ -45,18 +77,17 @@ class Browser:
         self._buffer = b""
         self._events: list[Message] = []
         self._sent = 0
-        self._tab: str | None = None
-        try:
-            target = self._command("Target.createTarget", url="about:blank")["targetId"]
-            self._tab = self._command("Target.attachToTarget", targetId=target, flatten=True)["sessionId"]
-            self._command("Page.enable")
-            self._command("Network.enable")
-        except BaseException:
-            self.__exit__()
-            raise
-        return self
+        self._tab = None
+        self._closing = False
 
     def __exit__(self, *error: object) -> None:
+        try:
+            self._close()
+        finally:
+            _open.release()
+
+    def _close(self) -> None:
+        self._closing = True
         with contextlib.suppress(Unavailable, OSError):
             self._tab = None
             self._send("Browser.close")
@@ -87,15 +118,19 @@ class Browser:
     def _receive(self, deadline: float) -> Message:
         assert self._process.stdout
         pipe = self._process.stdout.fileno()
-        if time.monotonic() >= deadline:  # a chatty page must not outrun the timeout
-            raise Unavailable("CloakBrowser timed out")
-        while b"\0" not in self._buffer:
-            if not select.select([pipe], [], [], max(0.0, deadline - time.monotonic()))[0]:
+        while True:
+            if _stopping.is_set() and not self._closing:
+                raise Unavailable("stopping")
+            left = deadline - time.monotonic()
+            if left <= 0:  # checked first, so a chatty page cannot outrun the timeout
                 raise Unavailable("CloakBrowser timed out")
-            chunk = os.read(pipe, 1 << 16)
-            if not chunk:
-                raise Unavailable("CloakBrowser quit; its one seat may be in use")
-            self._buffer += chunk
+            if b"\0" in self._buffer:
+                break
+            if select.select([pipe], [], [], min(left, 0.5))[0]:
+                chunk = os.read(pipe, 1 << 16)
+                if not chunk:
+                    raise Unavailable("CloakBrowser quit; its one seat may be in use")
+                self._buffer += chunk
         raw, _, self._buffer = self._buffer.partition(b"\0")
         message: Message = json.loads(raw)
         return message
@@ -155,7 +190,7 @@ class Browser:
                 if value := self.evaluate(expression):
                     return value
             except Unavailable:
-                if self._process.poll() is not None:
+                if _stopping.is_set() or self._process.poll() is not None:
                     raise  # otherwise the page was just navigating
             time.sleep(0.5)
         raise Unavailable(f"page never got ready: {self.evaluate('document.title')!r}")

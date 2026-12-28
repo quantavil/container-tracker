@@ -52,11 +52,13 @@ def _search(number: str, saved: Result | None, found: dict[str, tuple[int, int]]
             return result
         (failed if result.outcome == "unavailable" else missed).append(name)
     others = ", ".join(name for name in CARRIERS if name not in names)
+    link = CARRIERS[owner].link.format(number=number) if owner and CARRIERS[owner].lookup is None else None
     if failed:
         reason = f"could not check: {', '.join(failed)}; also not checked: {others}"
-        return Result("auto", number, "unavailable", reason=reason)
+        return Result("auto", number, "unavailable", reason=reason, link=link)
     # Not "not_found": some carriers were never asked.
-    return Result("auto", number, "manual", reason=f"not at {', '.join(missed)}; check by hand: {others}")
+    reason = f"not at {', '.join(missed)}; check by hand: {others}"
+    return Result("auto", number, "manual", reason=reason, link=link)
 
 
 def lookup(store: Store, number: str, carrier: str | None = None) -> Result:

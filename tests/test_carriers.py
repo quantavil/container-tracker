@@ -40,6 +40,12 @@ def test_evergreen_not_found_only_when_it_says_so() -> None:
         evergreen.parse("<html>Access denied</html>", "EGHU9123457")
 
 
+def test_evergreen_wording_inside_a_script_is_not_not_found() -> None:
+    page = "<script>var m = 'No information on Container No';</script><p>System busy</p>"
+    with pytest.raises(Unavailable):
+        evergreen.parse(page, "EGHU9123457")
+
+
 def test_msc_keeps_planned_moves_apart() -> None:
     result = msc.parse(MSC, "MSCU5285725")
     assert (result.status, result.date, result.eta) == ("Loaded", "2026-12-20", "2027-01-02")

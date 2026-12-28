@@ -34,9 +34,9 @@ def parse(status: int, reply: Any, number: str) -> Result:
         kind = move["eventClassifierCode"]
         if kind not in ("Actual", "Planned"):
             raise Unavailable(f"unknown event kind {kind}")
-        date = f"{move['eventDate']} {move['eventTime']}"
-        voyage = move.get("eventVoyageNo")  # trucks and barges have none
-        vessel = f"{move['eventTransport']} {voyage}" if voyage else None
+        date = move["eventDate"] + " " + move["eventTime"]
+        transport, voyage = move.get("eventTransport"), move.get("eventVoyageNo")  # trucks have no voyage
+        vessel = f"{transport} {voyage}" if transport and voyage else None
         events.append(Event(date, NAMES.get(code, code), place, vessel, planned=kind == "Planned"))
         # The destination is only named when the reply shows it: a planned arrival, or a gate-out.
         if kind == "Planned" and code == "ARRI":

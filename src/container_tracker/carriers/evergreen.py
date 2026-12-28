@@ -7,6 +7,7 @@ from selectolax.lexbor import LexborHTMLParser
 
 from ..model import Event, Result, Unavailable
 from ..net import fetch
+from ..pagetext import visible_text
 
 URL = "https://ct.shipmentlink.com/servlet/TDB1_CargoTracking.do"
 
@@ -23,7 +24,7 @@ def parse(page: str, number: str) -> Result:
     cells = next((row for row in rows if len(row) >= 8 and row[0] == number), None)
     if cells is None:
         # Checked second, so the wording elsewhere on a result page cannot hide a result.
-        if "No information on Container No" in page:
+        if "No information on Container No" in visible_text(page):
             return Result("evergreen", number, "not_found")
         raise Unavailable("tracking table not found in reply")
     date, name, location, vessel = _iso(cells[2]), cells[3], cells[4], cells[5] or None

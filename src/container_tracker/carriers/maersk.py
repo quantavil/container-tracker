@@ -17,7 +17,7 @@ from urllib.parse import urljoin
 
 from selectolax.lexbor import LexborHTMLParser
 
-from ..model import Event, Result, Unavailable
+from ..model import Event, Result, Unavailable, found
 from ..net import fetch
 
 URL = "https://www.maersk.com/tracking/{number}"
@@ -165,27 +165,12 @@ def parse(reply: Any, number: str) -> Result:
                 )
             )
     events.sort(key=lambda event: event.date)
-    done = [event for event in events if not event.planned]
-    if not done:
-        raise Unavailable("no completed moves in reply")
-    last = done[-1]
-
     destination = _obj(box.get("destination", data.get("destination")), "destination")
     raw_eta = box.get("eta_final_delivery")
     eta = _when(raw_eta, "eta") if raw_eta else None
-    return Result(
-        "maersk",
-        number,
-        "found",
-        status=last.name,
-        date=last.date,
-        location=last.location,
-        vessel=next((event.vessel for event in reversed(done) if event.vessel), None),
-        pod=_port(destination),
-        eta=eta,
-        delivered=box.get("status") == "COMPLETE" or last.name == "CONTAINER RETURN",
-        events=events,
-    )
+    result = found("maersk", number, events, pod=_port(destination), eta=eta)
+    result.delivered = box.get("status") == "COMPLETE" or result.status == "CONTAINER RETURN"
+    return result
 
 
 def lookup(number: str) -> Result:

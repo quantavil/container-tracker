@@ -8,10 +8,9 @@ import json
 import re
 from typing import Any
 
-from selectolax.lexbor import LexborHTMLParser
-
 from ..browser import Browser
 from ..model import Event, Result, Unavailable, found, reads_reply
+from ..pagetext import visible_text
 
 URL = "https://www.cma-cgm.com/ebusiness/tracking/search"
 FIELD = "#Reference"
@@ -24,19 +23,11 @@ def _date(value: str) -> str:
     return value[:16].replace("T", " ")
 
 
-def _text(page: str) -> str:
-    """What a reader would see, without scripts and templates."""
-    tree = LexborHTMLParser(page)
-    for hidden in tree.css("script, style, template"):
-        hidden.decompose()
-    return tree.body.text(separator=" ") if tree.body else ""
-
-
 @reads_reply
 def parse(page: str, number: str) -> Result:
     match = DATA.search(page)
     if not match:
-        if UNKNOWN in _text(page):
+        if UNKNOWN in visible_text(page):
             return Result("cma", number, "not_found")
         raise Unavailable("CMA CGM reply holds neither moves nor a not-found message")
     data: Any = json.JSONDecoder().raw_decode(page, match.end())[0]

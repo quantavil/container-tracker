@@ -20,6 +20,12 @@ class Event:
     vessel: str | None = None
     planned: bool = False
 
+    def __post_init__(self) -> None:
+        # A null in a reply must not pass as a move: the store rejects it.
+        texts = (self.date, self.name, self.location)
+        if not all(isinstance(text, str) for text in texts) or not self.date or not self.name:
+            raise ValueError(f"move without a date, name or location: {texts}")
+
 
 @dataclass
 class Result:
@@ -47,7 +53,7 @@ def found(carrier: str, number: str, events: list[Event], **extra: Any) -> Resul
     vessel = next((event.vessel for event in reversed(done) if event.vessel), None)
     return Result(
         carrier, number, "found", status=last.name, date=last.date, location=last.location,
-        vessel=vessel, events=events, **extra,
+        events=events, **{"vessel": vessel, **extra},
     )
 
 

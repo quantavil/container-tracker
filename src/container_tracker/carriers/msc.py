@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from ..model import Event, Result, Unavailable
+from ..model import Event, Result, Unavailable, found
 from ..net import fetch
 
 URL = "https://www.msc.com/api/feature/tools/TrackingInfo"
@@ -38,16 +38,11 @@ def parse(reply: Any, number: str) -> Result:
             date, name, move["Location"], " ".join(detail[:2]) if aboard and detail else None,
             planned=date > today or "Intended" in name or "Estimated" in name,
         ))
-    done = [e for e in events if not e.planned]
-    if not done:
-        raise Unavailable("no completed moves in reply")
-    last = done[-1]
     route = bill["GeneralTrackingInfo"]
     eta = box.get("PodEtaDate") or route.get("FinalPodEtaDate")
-    return Result(
-        "msc", number, "found", status=last.name, date=last.date, location=last.location,
-        vessel=next((e.vessel for e in reversed(done) if e.vessel), None), pod=route.get("PortOfDischarge"),
-        eta=_iso(eta) if eta else None, delivered=bool(box.get("Delivered")), events=events,
+    return found(
+        "msc", number, events, pod=route.get("PortOfDischarge"), eta=_iso(eta) if eta else None,
+        delivered=bool(box.get("Delivered")),
     )
 
 

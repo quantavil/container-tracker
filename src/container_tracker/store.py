@@ -80,7 +80,9 @@ class Store:
             saved = [(self.get(number), checked_at) for number, checked_at in rows]
         return [asdict(result) | {"checked_at": f"{checked_at} UTC"} for result, checked_at in saved if result]
 
-    def remove(self, number: str) -> None:
+    def remove(self, number: str) -> bool:
+        """Forget a container. False when it was not saved."""
         with self.lock, self.db:
-            self.db.execute("DELETE FROM shipments WHERE number = ?", (number,))
+            removed = self.db.execute("DELETE FROM shipments WHERE number = ?", (number,)).rowcount
             self.db.execute("DELETE FROM events WHERE number = ?", (number,))
+        return removed > 0

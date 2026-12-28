@@ -4,7 +4,7 @@ import time
 import uuid
 from typing import Any
 
-from ..model import Event, Result, Unavailable
+from ..model import Event, Result, Unavailable, found
 from ..net import fetch
 
 API = "https://ecomm.one-line.com/api/v2/edh/containers/track-and-trace/"
@@ -35,15 +35,12 @@ def parse(box: Any, reply: Any, number: str) -> Result:
         for move in sorted(moves, key=lambda m: m["copSequence"])
         if move.get("eventLocalPortDate")
     ]
-    done = [e for e in events if not e.planned]
-    if not done:
-        raise Unavailable("no completed moves in reply")
-    last = done[-1]
-    return Result(
-        "one", number, "found", status=last.name, date=last.date, location=last.location,
-        vessel=(box.get("vesselVoyage") or {}).get("vesselName"), pod=box["pod"]["locationName"],
-        delivered=last.name.startswith("Empty Container Returned from Customer"), events=events,
+    result = found(
+        "one", number, events, pod=box["pod"]["locationName"],
+        vessel=(box.get("vesselVoyage") or {}).get("vesselName"),  # ONE names it on the box, not per move
     )
+    result.delivered = str(result.status).startswith("Empty Container Returned from Customer")
+    return result
 
 
 def lookup(number: str) -> Result:

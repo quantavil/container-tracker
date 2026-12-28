@@ -7,10 +7,10 @@ Only the "invalid number" reply has been seen; a real reply is kept locally unti
 import json
 import re
 import subprocess
-
-from selectolax.lexbor import LexborHTMLParser
+from pathlib import Path
 
 from ..model import Result, Unavailable
+from ..pagetext import visible_text
 from ..paths import data_dir
 
 BASE = "https://www.hmm21.com/e-service/general/trackNTrace/"
@@ -39,13 +39,13 @@ def _curl(url: str, headers: dict[str, str], body: str | None = None) -> tuple[s
     return head, page
 
 
+def reply_file(number: str) -> Path:
+    return data_dir() / f"hmm-{number}.html"
+
+
 def parse(page: str, number: str) -> Result:
-    tree = LexborHTMLParser(page)
-    for hidden in tree.css("script, style"):
-        hidden.decompose()
     # Only a reply that shows this as its message counts, not one that merely carries the string.
-    visible = " ".join(tree.body.text(separator=" ").split()) if tree.body else ""
-    if visible.startswith(INVALID):
+    if visible_text(page).startswith(INVALID):
         return Result("hmm", number, "not_found")
     raise Unavailable("HMM answered, but there is no parser for its reply yet")
 
@@ -73,6 +73,6 @@ def lookup(number: str) -> Result:
     try:
         return parse(reply, number)
     except Unavailable as error:
-        saved = data_dir() / f"hmm-{number}.html"
+        saved = reply_file(number)
         saved.write_text(reply)
         raise Unavailable(f"{error}; reply saved to {saved}") from error

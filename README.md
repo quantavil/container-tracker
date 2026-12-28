@@ -44,10 +44,10 @@ The web page takes one or many numbers. Click a row to see its history.
 
 | Carrier | What happens | Limits |
 |---|---|---|
-| Evergreen | Looked up | Gives only the latest move; history builds up as you refresh |
+| Evergreen | Looked up | Gives only the latest move; history builds up as you refresh. Never marks a box delivered |
 | MSC | Looked up | An unknown number shows as `unavailable` |
 | HMM | Looked up with the system `curl` | Only "invalid number" is understood; a real reply is saved for writing the parser |
-| ONE | Looked up | None |
+| ONE | Looked up | Gives no ETA |
 | Maersk | Looked up | Mints Akamai telemetry with Bun + jsdom in a `bwrap` sandbox; needs `bun install` |
 | COSCO | Looked up | Gives only the latest status, and never marks a box delivered |
 | Yang Ming | Looked up | None |

@@ -7,8 +7,8 @@ import sys
 import time
 from dataclasses import asdict
 
-from . import iso6346
-from .carriers import CARRIERS
+from . import browser, iso6346
+from .carriers import CARRIERS, hmm
 from .model import Result
 from .paths import data_dir
 from .server import make_server
@@ -71,6 +71,17 @@ def refresh(store: Store, args: argparse.Namespace) -> int:
     return status
 
 
+def remove(store: Store, args: argparse.Namespace) -> int:
+    number = iso6346.normalize(args.number)
+    removed = store.remove(number)
+    if iso6346.is_valid(number) and hmm.reply_file(number).is_file():
+        hmm.reply_file(number).unlink()
+        removed = True
+    if not removed:
+        print(f"{number} is not saved", file=sys.stderr)
+    return 0 if removed else 1
+
+
 def serve(store: Store, args: argparse.Namespace) -> None:
     with make_server(store, args.port) as server:
         print(f"http://127.0.0.1:{server.server_port}", flush=True)
@@ -78,6 +89,8 @@ def serve(store: Store, args: argparse.Namespace) -> None:
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            browser.shutdown()  # request threads are killed at exit, before they could close it
 
 
 def main() -> None:
@@ -92,7 +105,7 @@ def main() -> None:
     elif args.command == "serve":
         serve(store, args)
     elif args.command == "remove":
-        store.remove(iso6346.normalize(args.number))
+        sys.exit(remove(store, args))
     else:
         for saved in store.all():
             print(f"{saved['number']}  {saved['carrier']}  {saved['status']} | {saved['location']} | "

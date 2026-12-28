@@ -12,6 +12,7 @@ import pytest
 from container_tracker import iso6346
 from container_tracker.carriers import CARRIERS
 from container_tracker.model import Event, Result, Unavailable
+from container_tracker.model import found as found_result
 from container_tracker.server import make_server
 from container_tracker.store import Store
 from container_tracker.tracker import lookup
@@ -155,3 +156,24 @@ def test_server_refuses_foreign_host(store: Store) -> None:
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_move_with_a_null_field_is_unavailable_and_not_saved(store: Store, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake(number: str) -> Result:
+        return found_result("evergreen", number, [Event("2026-12-01", "Loaded", None)])  # type: ignore[arg-type]
+
+    monkeypatch.setitem(CARRIERS, "evergreen", replace(CARRIERS["evergreen"], lookup=fake))
+    assert lookup(store, NUMBER, "evergreen").outcome == "unavailable"
+    assert store.get(NUMBER) is None
+
+
+def test_empty_search_keeps_the_link_of_an_owner_that_cannot_be_queried(store: Store, calls: list[str]) -> None:
+    remember(store, "msc", "ZIMU0000000")
+    result = lookup(store, "ZIMU0000015")
+    assert result.outcome == "manual" and result.link == CARRIERS["zim"].link
+
+
+def test_remove_says_whether_it_was_saved(store: Store) -> None:
+    remember(store, "msc", "ZIMU0000000")
+    assert store.remove("ZIMU0000000")
+    assert not store.remove("ZIMU0000000")

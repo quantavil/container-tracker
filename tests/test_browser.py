@@ -1,5 +1,6 @@
 """The browser lane against a stand-in that speaks the same pipe protocol. No real browser."""
 
+import threading
 from pathlib import Path
 
 import pytest
@@ -45,6 +46,32 @@ def test_browser_is_closed_even_when_the_lookup_fails(stand_in: Path) -> None:
 def test_browser_that_quits_is_unavailable(stand_in: Path) -> None:
     with pytest.raises(Unavailable, match="quit"), browser.Browser() as tab:
         tab.goto("http://die/")
+
+
+def test_shutdown_makes_another_thread_close_its_browser(
+    stand_in: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(browser, "_stopping", threading.Event())
+    running = threading.Event()
+    errors: list[str] = []
+
+    def lookup() -> None:
+        try:
+            with browser.Browser() as tab:
+                running.set()
+                tab.reply_to("http://never/")  # the stand-in sends nothing, so this blocks
+        except Unavailable as error:
+            errors.append(str(error))
+
+    thread = threading.Thread(target=lookup, daemon=True)
+    thread.start()
+    assert running.wait(10)
+    browser.shutdown()
+    assert stand_in.read_text().splitlines()[-1] == "Browser.close"
+    thread.join(5)
+    assert errors == ["stopping"]
+    with pytest.raises(Unavailable, match="stopping"), browser.Browser():
+        pass
 
 
 def test_missing_browser_is_unavailable(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
