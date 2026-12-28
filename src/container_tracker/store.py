@@ -64,6 +64,14 @@ class Store:
             result.events = self.history(number, result.carrier)
             return result
 
+    def found_by_carrier(self, code: str) -> dict[str, tuple[int, int]]:
+        """Saved boxes per carrier: how many share this owner code, and how many in all."""
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT carrier, SUM(substr(number, 1, 4) = ?), COUNT(*) FROM shipments GROUP BY carrier", (code,)
+            ).fetchall()
+        return {carrier: (same_code, total) for carrier, same_code, total in rows}
+
     def all(self) -> list[dict[str, Any]]:
         with self.lock:
             rows = self.db.execute(

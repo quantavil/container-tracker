@@ -56,8 +56,15 @@ The web page takes one or many numbers. Click a row to see its history.
 | CMA CGM | Looked up in CloakBrowser | After repeated blocked requests it shows a captcha, which is not solved: `unavailable` for a while. Boxes returned more than 15 days ago show as `not_found` |
 | ZIM, OOCL, Wan Hai | Link to the carrier's page | They ask for a human check, which is not solved |
 
-When you name no carrier, the one matching the number's owner code is asked first, and the two that
-need CloakBrowser are asked last.
+When you name no carrier, they are asked from the likeliest down, until one has the box:
+
+1. The line the box was saved with.
+2. Lines that your saved boxes with the same owner code were found at, plus the line that owns the
+   code. More boxes rank higher, and the owner wins a tie.
+3. The rest, the lines you use most first. The two that need CloakBrowser stay last.
+
+This is a count of the boxes saved on this computer, so it gets better as you track more. Removed
+boxes are no longer counted.
 
 ## Results
 

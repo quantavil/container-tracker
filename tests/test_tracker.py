@@ -86,6 +86,31 @@ def test_browser_carriers_are_asked_last_unless_hinted(store: Store, calls: list
     assert calls[0] == "cma" and calls[-1] == "hapag"
 
 
+def remember(store: Store, carrier: str, *numbers: str) -> None:
+    for number in numbers:
+        store.save(Result(carrier, number, "found", events=[Event("2026-12-01", "Loaded", "PORT")]))
+
+
+def test_past_boxes_with_the_same_code_decide_who_is_asked_first(store: Store, calls: list[str]) -> None:
+    remember(store, "cma", "TGHU0000008")
+    remember(store, "pil", "TGHU0000013", "TGHU0000029")
+    lookup(store, "TGHU0000034")
+    assert calls[:2] == ["pil", "cma"] and calls[-1] == "hapag"
+
+
+def test_popularity_alone_does_not_open_the_browser_first(store: Store, calls: list[str]) -> None:
+    remember(store, "cma", "CMAU0000005", "CMAU0000010")
+    remember(store, "one", "ONEU3212864")
+    lookup(store, "TGHU0000034")
+    assert calls[0] == "one" and calls[-2:] == ["cma", "hapag"]
+
+
+def test_history_outranks_an_owner_that_cannot_be_queried(store: Store, calls: list[str]) -> None:
+    remember(store, "msc", "ZIMU0000000")
+    lookup(store, "ZIMU0000015")
+    assert calls[0] == "msc"
+
+
 def test_history_accumulates_and_failure_keeps_it(store: Store, monkeypatch: pytest.MonkeyPatch) -> None:
     for move in (found("Gate in", "2026-12-01"), found("Loaded", "2026-12-03")):
         answer(monkeypatch, "evergreen", move)

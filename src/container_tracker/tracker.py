@@ -23,14 +23,25 @@ def _ask(name: str, number: str) -> Result:
     return result
 
 
-def _search(number: str, saved: Result | None) -> Result:
-    """Try the saved or hinted carrier first, then the others, the ones needing a browser last."""
-    hint = next((name for name, c in CARRIERS.items() if number[:4] in c.prefixes), None)
-    first = saved.carrier if saved else hint
-    if first and CARRIERS[first].lookup is None:
-        return _ask(first, number)
-    names = [name for name, c in CARRIERS.items() if c.lookup]
-    names.sort(key=lambda name: (name != first, CARRIERS[name].browser))
+def _order(owner: str | None, saved: str | None, found: dict[str, tuple[int, int]]) -> list[str]:
+    """Likeliest first: the saved line, then what points to this owner code, then the most used."""
+
+    def rank(name: str) -> tuple[bool, bool, int, bool, int]:
+        same_code, total = found.get(name, (0, 0))
+        evidence = same_code + (name == owner)
+        # A browser is slow and has one seat, so being popular alone does not move it up.
+        return (name != saved, CARRIERS[name].browser and not evidence, -evidence, name != owner, -total)
+
+    return sorted((name for name, c in CARRIERS.items() if c.lookup), key=rank)
+
+
+def _search(number: str, saved: Result | None, found: dict[str, tuple[int, int]]) -> Result:
+    """Ask carriers from the likeliest down until one has the box."""
+    owner = next((name for name, c in CARRIERS.items() if number[:4] in c.prefixes), None)
+    # An owner we cannot query gets its link, unless this code has turned up at a line we can.
+    if not saved and owner and CARRIERS[owner].lookup is None and not any(same for same, _ in found.values()):
+        return _ask(owner, number)
+    names = _order(owner, saved.carrier if saved else None, found)
     missed: list[str] = []
     failed: list[str] = []
     for name in names:
@@ -59,7 +70,7 @@ def lookup(store: Store, number: str, carrier: str | None = None) -> Result:
         if saved and saved.delivered and carrier in (None, saved.carrier):
             saved.reason = "delivered, so not checked again (remove it to start over)"
             return saved
-        result = _ask(carrier, number) if carrier else _search(number, saved)
+        result = _ask(carrier, number) if carrier else _search(number, saved, store.found_by_carrier(number[:4]))
         store.save(result)
         if result.outcome == "found":
             result.events = store.history(number, result.carrier)
