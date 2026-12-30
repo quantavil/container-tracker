@@ -27,7 +27,7 @@ def parse(reply: Any, number: str) -> Result:
     tree = LexborHTMLParser(reply["data"])
 
     events: list[Event] = []
-    pod = None
+    pod = seaport = seaport_eta = None
     for row in tree.css(f"#container_info_sub_{number} tr"):
         vessel, voyage, when, name, place = (cell.text(strip=True) for cell in row.css("td"))
         if name == "Vessel Discharge":
@@ -36,6 +36,8 @@ def parse(reply: Any, number: str) -> Result:
             continue
         # A leading * marks an estimate.
         date = datetime.strptime(when.lstrip("* "), "%d-%b-%Y %H:%M:%S").strftime("%Y-%m-%d %H:%M")
+        if name == "Vessel Discharge":
+            seaport, seaport_eta = place, date
         events.append(
             Event(date, name, place, f"{vessel} {voyage}".strip() or None, planned=when.startswith("*"))
         )
@@ -45,7 +47,10 @@ def parse(reply: Any, number: str) -> Result:
     lines = legs[-1].text(separator="\n", strip=True).split("\n") if legs else []
     eta = datetime.strptime(lines[-1], "%d-%b-%Y").strftime("%Y-%m-%d") if len(lines) == 2 else None
     done = [e for e in events if not e.planned]
-    return found("pil", number, events, pod=pod, eta=eta, delivered=bool(done) and done[-1].name == RETURNED)
+    return found(
+        "pil", number, events, pod=pod, eta=eta, seaport=seaport, seaport_eta=seaport_eta,
+        delivered=bool(done) and done[-1].name == RETURNED,
+    )
 
 
 def lookup(number: str) -> Result:

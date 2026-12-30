@@ -38,6 +38,8 @@ class Result:
     vessel: str | None = None
     pod: str | None = None
     eta: str | None = None
+    seaport: str | None = None
+    seaport_eta: str | None = None
     delivered: bool = False
     events: list[Event] = field(default_factory=list)
     reason: str | None = None

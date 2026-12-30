@@ -26,17 +26,22 @@ def parse(box: Any, reply: Any, number: str) -> Result:
     moves = reply.get("data")
     if not isinstance(moves, list):
         raise Unavailable("unexpected ONE events reply")
-    events = [
+    events: list[Event] = []
+    seaport = seaport_eta = None
+    for move in sorted(moves, key=lambda m: m["copSequence"]):
+        raw_date = move.get("eventLocalPortDate")
+        if not raw_date:
+            continue
         # ONE labels the port's local clock as UTC, so the Z is dropped.
-        Event(
-            move["eventLocalPortDate"][:16].replace("T", " "), move["eventName"], move["location"]["locationName"],
-            planned=move["triggerType"] != "ACTUAL",
-        )
-        for move in sorted(moves, key=lambda m: m["copSequence"])
-        if move.get("eventLocalPortDate")
-    ]
+        date = raw_date[:16].replace("T", " ")
+        name = move["eventName"]
+        place = move["location"]["locationName"]
+        if name == "Vessel Arrival at Port of Discharge":
+            seaport, seaport_eta = place, date
+        events.append(Event(date, name, place, planned=move["triggerType"] != "ACTUAL"))
     result = found(
         "one", number, events, pod=box["pod"]["locationName"],
+        seaport=seaport, seaport_eta=seaport_eta,
         vessel=(box.get("vesselVoyage") or {}).get("vesselName"),  # ONE names it on the box, not per move
     )
     result.delivered = str(result.status).startswith("Empty Container Returned from Customer")

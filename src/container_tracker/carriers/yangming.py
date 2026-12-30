@@ -36,10 +36,13 @@ def parse(reply: Any, number: str) -> Result:
         events.append(Event(date, move["eventDesc"], move["atFacility"], vessel, planned))
         if vessel and (move["toFacility"] or "").strip():
             pod = move["toFacility"].replace("<BR />", " ").strip()
-    arrivals = [e.date for e in events if e.planned and e.name.startswith("Arrival by Vessel")]
+    arrivals = [e for e in events if e.name.startswith("Arrival by Vessel")]
+    planned_arrivals = [e.date for e in arrivals if e.planned]
+    seaport, seaport_eta = (arrivals[-1].location, arrivals[-1].date) if arrivals else (None, None)
     done = [e for e in events if not e.planned]
     return found(
-        "yangming", number, events, pod=pod, eta=arrivals[-1] if arrivals else None,
+        "yangming", number, events, pod=pod, eta=planned_arrivals[-1] if planned_arrivals else None,
+        seaport=seaport, seaport_eta=seaport_eta,
         delivered=bool(done) and done[-1].name.startswith("Gate in of Empty Equipment"),
     )
 

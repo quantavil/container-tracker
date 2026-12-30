@@ -28,7 +28,7 @@ def parse(status: int, reply: Any, number: str) -> Result:
     moves.sort(key=lambda m: (m["eventDate"], m["eventTime"]))
 
     events: list[Event] = []
-    pod = eta = discharged = None
+    pod = eta = seaport = seaport_eta = discharged = None
     for move in moves:
         code, place = move["eventCode"], move["eventLocation"]
         kind = move["eventClassifierCode"]
@@ -39,6 +39,8 @@ def parse(status: int, reply: Any, number: str) -> Result:
         vessel = f"{transport} {voyage}" if transport and voyage else None
         events.append(Event(date, NAMES.get(code, code), place, vessel, planned=kind == "Planned"))
         # The destination is only named when the reply shows it: a planned arrival, or a gate-out.
+        if code == "ARRI" and vessel:
+            seaport, seaport_eta = place, date
         if kind == "Planned" and code == "ARRI":
             pod, eta = place, date
         elif kind == "Actual" and code == "DIFU":
@@ -47,7 +49,7 @@ def parse(status: int, reply: Any, number: str) -> Result:
             pod = discharged or pod
     done = [e for e in events if not e.planned]
     return found(
-        "hapag", number, events, pod=pod, eta=eta,
+        "hapag", number, events, pod=pod, eta=eta, seaport=seaport, seaport_eta=seaport_eta,
         delivered=bool(done) and done[-1].name == NAMES["GIMT"],
     )
 

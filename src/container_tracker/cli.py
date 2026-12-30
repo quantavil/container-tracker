@@ -20,7 +20,11 @@ def show(result: Result, history: bool = True) -> None:
     print(f"{result.number}  {result.carrier}  {result.outcome}")
     if result.outcome == "found":
         print(f"  {result.status} | {result.location} | {result.date}")
-        print(f"  ETA {result.eta or '-'} | POD {result.pod or '-'} | vessel {result.vessel or '-'}")
+        seaport_info = (
+            (f"{result.seaport_eta} ({result.seaport})" if result.seaport else result.seaport_eta)
+            if result.seaport_eta else "-"
+        )
+        print(f"  ETA {result.eta or '-'} | Port ETA {seaport_info} | POD {result.pod or '-'} | vessel {result.vessel or '-'}")
         for event in result.events if history else []:
             planned = " (planned)" if event.planned else ""
             print(f"    {event.date}  {event.name} | {event.location}{planned}")
@@ -109,4 +113,4 @@ def main() -> None:
     else:
         for saved in store.all():
             print(f"{saved['number']}  {saved['carrier']}  {saved['status']} | {saved['location']} | "
-                  f"ETA {saved['eta'] or '-'} | checked {saved['checked_at']}")
+                  f"Port ETA {saved['seaport_eta'] or '-'} | ETA {saved['eta'] or '-'} | checked {saved['checked_at']}")

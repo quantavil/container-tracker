@@ -146,6 +146,7 @@ def parse(reply: Any, number: str) -> Result:
         raise Unavailable("reply does not list this container")
 
     events: list[Event] = []
+    seaport_arrivals: list[tuple[str, str]] = []
     for raw_location in _items(box.get("locations"), "locations"):
         location = _obj(raw_location, "location")
         place = _place(location)
@@ -155,9 +156,12 @@ def parse(reply: Any, number: str) -> Result:
             kind = move.get("event_time_type")
             if not isinstance(name, str) or not name or kind not in ("ACTUAL", "EXPECTED"):
                 raise Unavailable("unexpected Maersk event")
+            when = _when(move.get("event_time"), "event time")
+            if name == "CONTAINER ARRIVAL" and move.get("transport_mode") == "MVS":
+                seaport_arrivals.append((when, _port(location)))
             events.append(
                 Event(
-                    _when(move.get("event_time"), "event time"),
+                    when,
                     name,
                     place,
                     _vessel(move),
@@ -165,10 +169,14 @@ def parse(reply: Any, number: str) -> Result:
                 )
             )
     events.sort(key=lambda event: event.date)
+    seaport_arrivals.sort(key=lambda item: item[0])
+    seaport_eta, seaport = seaport_arrivals[-1] if seaport_arrivals else (None, None)
     destination = _obj(box.get("destination", data.get("destination")), "destination")
     raw_eta = box.get("eta_final_delivery")
     eta = _when(raw_eta, "eta") if raw_eta else None
-    result = found("maersk", number, events, pod=_port(destination), eta=eta)
+    result = found(
+        "maersk", number, events, pod=_port(destination), eta=eta, seaport=seaport, seaport_eta=seaport_eta
+    )
     result.delivered = box.get("status") == "COMPLETE" or result.status == "CONTAINER RETURN"
     return result
 

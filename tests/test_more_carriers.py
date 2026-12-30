@@ -42,7 +42,18 @@ def test_yangming_orders_newest_first_reply() -> None:
     ]}]}
     result = yangming.parse(reply, YM_NUMBER)
     assert (result.date, result.vessel, result.pod) == ("2026-12-24 11:00", "TEST SHIP 051E", "FAR PORT")
+    assert result.seaport is None and result.seaport_eta is None
     assert result.delivered and [e.date for e in result.events] == ["2026-10-24 11:00", "2026-12-24 11:00"]
+
+
+def test_yangming_seaport_eta_from_vessel_arrival() -> None:
+    reply = {"successCnt": 1, "emptyList": [], "containerList": [{"returnTrackNo": YM_NUMBER, "dcsaStatusInfo": [
+        {**ym_move(2, "2027/01/10 08:30", "Arrival by Vessel", "VESSEL<BR />TEST SHIP<BR />(051E)"),
+         "atFacility": "PORT CITY", "eventClassifie": "Estimated"},
+        ym_move(1, "2026/12/10 11:00", "Load onto Vessel", "VESSEL<BR />TEST SHIP<BR />(051E)", "INLAND ICD"),
+    ]}]}
+    result = yangming.parse(reply, YM_NUMBER)
+    assert (result.seaport, result.seaport_eta, result.eta) == ("PORT CITY", "2027-01-10 08:30", "2027-01-10 08:30")
 
 
 def test_yangming_not_found_needs_its_wording() -> None:
@@ -72,6 +83,7 @@ def test_pil_skips_undated_and_keeps_estimates_apart() -> None:
     result = pil.parse({"success": True, "data": page}, PIL_NUMBER)
     assert (result.status, result.date, result.vessel) == ("Vessel Loading", "2026-12-06 17:29", "TEST SHIP V1")
     assert (result.pod, result.eta, result.delivered) == ("DESTINATION", "2027-01-27", False)
+    assert (result.seaport, result.seaport_eta) == ("DESTINATION", "2027-01-09 01:30")
     assert [e.planned for e in result.events] == [False, True]
 
 
@@ -136,6 +148,7 @@ def test_cma_reads_the_moves_in_the_script() -> None:
     result = cma.parse(cma_page(CMA_NUMBER), CMA_NUMBER)
     assert (result.status, result.date, result.location) == ("Vessel Departure", "2026-12-02 09:00", "CITY")
     assert (result.vessel, result.pod, result.eta) == ("TEST SHIP 1W", "PORT (XX)", "2027-01-02 09:30")
+    assert (result.seaport, result.seaport_eta) == ("CITY", "2027-01-02 09:30")
     assert [e.planned for e in result.events] == [False, False, True]
 
 

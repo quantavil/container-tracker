@@ -30,7 +30,7 @@
 </div>
 <div class="scroll">
   <table>
-    <thead><tr><th>Container</th><th>Carrier</th><th>Status</th><th>Location</th><th>Date</th><th>ETA</th><th>Vessel</th></tr></thead>
+    <thead><tr><th>Container</th><th>Carrier</th><th>Status</th><th>Location</th><th>Date</th><th>Port ETA</th><th>ETA</th><th>Vessel</th></tr></thead>
     <tbody id="rows"></tbody>
   </table>
 </div>
@@ -57,7 +57,8 @@
         link.href = s.link; link.target = "_blank"; link.rel = "noreferrer";
         status.append(link);
       }
-      row.append(status, ...[s.location, s.date, s.eta, s.vessel].map(v => element("td", v ?? "-")));
+      const portEta = s.seaport_eta ? (s.seaport ? `${s.seaport_eta} (${s.seaport})` : s.seaport_eta) : null;
+      row.append(status, ...[s.location, s.date, portEta, s.eta, s.vessel].map(v => element("td", v ?? "-")));
       row.onclick = () => { open.has(s.number) ? open.delete(s.number) : open.add(s.number); render(); };
       if (!open.has(s.number) || !s.events?.length) return [row];
       const list = element("ul");
@@ -65,7 +66,7 @@
         `${e.date}: ${e.name}, ${e.location}${e.vessel ? ", " + e.vessel : ""}${e.planned ? " (planned)" : ""}`,
         e.planned ? "planned" : "")));
       const cell = element("td");
-      cell.colSpan = 7; cell.append(list);
+      cell.colSpan = 8; cell.append(list);
       const detail = element("tr");
       detail.append(cell);
       return [row, detail];

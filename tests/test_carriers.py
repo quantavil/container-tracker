@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from container_tracker.carriers import evergreen, hmm, maersk, msc, one
+from container_tracker.carriers import evergreen, hapag, hmm, maersk, msc, one
 from container_tracker.model import Unavailable
 
 EVERGREEN = """<table><tr><td class="x">Estimated Date of Arrival : <br/>JAN-29-2027</td></tr></table>
@@ -50,6 +50,7 @@ def test_msc_keeps_planned_moves_apart() -> None:
     result = msc.parse(MSC, "MSCU5285725")
     assert (result.status, result.date, result.eta) == ("Loaded", "2026-12-20", "2027-01-02")
     assert result.vessel == "TEST SHIP 1E"
+    assert (result.seaport, result.seaport_eta) == ("POTI, GE", "2027-01-02")
     assert [e.planned for e in result.events] == [False, True]
 
 
@@ -185,3 +186,62 @@ def test_maersk_page_script_cannot_see_the_home_directory_or_environment() -> No
         return JSON.stringify([fs.existsSync(HOME_PATH), process.env.HOME ?? null]);
     }}""".replace("HOME_PATH", home)
     assert json.loads(maersk._telemetry("<html></html>", "", script)) == [False, None]
+
+
+def test_maersk_seaport_eta_picks_last_vessel_arrival_before_rail() -> None:
+    reply = {
+        "destination": {"city": "INLAND ICD", "country_code": "IN"},
+        "containers": [{
+            "container_num": MAERSK_NUMBER,
+            "destination": {"terminal": "ICD", "city": "INLAND ICD", "country_code": "IN"},
+            "eta_final_delivery": "2027-01-20T10:00:00.000",
+            "status": "IN_PROGRESS",
+            "locations": [
+                {"city": "HUB PORT", "country_code": "MA", "events": [
+                    {"activity": "CONTAINER ARRIVAL", "event_time": "2026-12-10T08:00:00.000",
+                     "event_time_type": "ACTUAL", "transport_mode": "MVS", "vessel_name": "SHIP A", "voyage_num": "1E"},
+                ]},
+                {"terminal": "SEA TERMINAL", "city": "PORT CITY", "country_code": "IN", "events": [
+                    {"activity": "CONTAINER ARRIVAL", "event_time": "2027-01-05T16:00:00.000",
+                     "event_time_type": "EXPECTED", "transport_mode": "MVS", "vessel_name": "SHIP B", "voyage_num": "2E"},
+                    {"activity": "RAIL_DEPARTURE", "event_time": "2027-01-09T12:00:00.000",
+                     "event_time_type": "EXPECTED", "transport_mode": "RR"},
+                ]},
+                {"terminal": "ICD", "city": "INLAND ICD", "country_code": "IN", "events": [
+                    {"activity": "RAIL_ARRIVAL_AT_DESTINATION", "event_time": "2027-01-20T10:00:00.000",
+                     "event_time_type": "EXPECTED", "transport_mode": "RR"},
+                ]},
+            ],
+        }],
+    }
+    result = maersk.parse(reply, MAERSK_NUMBER)
+    assert (result.seaport, result.seaport_eta) == ("PORT CITY, IN", "2027-01-05 16:00")
+    assert (result.pod, result.eta) == ("INLAND ICD, IN", "2027-01-20 10:00")
+
+
+def test_one_seaport_eta_reads_port_of_discharge_arrival() -> None:
+    moves = {"data": [
+        one_move(1, 10, "Loaded on Vessel at Port of Loading"),
+        {"copSequence": 2, "eventLocalPortDate": "2027-01-06T03:30:00.000Z",
+         "eventName": "Vessel Arrival at Port of Discharge", "triggerType": "ESTIMATED",
+         "location": {"locationName": "PORT CITY"}},
+        {"copSequence": 3, "eventLocalPortDate": "2027-01-12T09:00:00.000Z",
+         "eventName": "Inbound Rail Arrival", "triggerType": "ESTIMATED",
+         "location": {"locationName": "INLAND ICD"}},
+    ]}
+    result = one.parse(ONE_BOX, moves, "ONEU3212864")
+    assert (result.seaport, result.seaport_eta) == ("PORT CITY", "2027-01-06 03:30")
+
+
+def test_hapag_seaport_eta_reads_last_vessel_arrival() -> None:
+    reply = {"groups": [{"containerNumber": "HLBU1234567", "events": [
+        {"eventCode": "ARRI", "eventLocation": "HUB PORT", "eventClassifierCode": "Actual",
+         "eventDate": "2026-12-15", "eventTime": "05:57", "eventTransport": "SHIP A", "eventVoyageNo": "1E"},
+        {"eventCode": "ARRI", "eventLocation": "PORT CITY", "eventClassifierCode": "Planned",
+         "eventDate": "2027-01-12", "eventTime": "00:01", "eventTransport": "SHIP B", "eventVoyageNo": "2E"},
+        {"eventCode": "GIFU", "eventLocation": "INLAND ICD", "eventClassifierCode": "Planned",
+         "eventDate": "2027-01-17", "eventTime": "00:00", "eventTransport": "Rail"},
+    ]}]}
+    result = hapag.parse(200, reply, "HLBU1234567")
+    assert (result.seaport, result.seaport_eta) == ("PORT CITY", "2027-01-12 00:01")
+    assert (result.pod, result.eta) == ("PORT CITY", "2027-01-12 00:01")

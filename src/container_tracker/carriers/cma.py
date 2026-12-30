@@ -41,10 +41,13 @@ def parse(page: str, number: str) -> Result:
             place = move["LocationTerminal"] or move["Location"]
             events.append(Event(_date(move["Date"]), move["StatusDescription"], place, vessel, planned))
     eta = data["EstimatedTimeOfArrival"]
+    arrivals = [e for e in events if "vessel arrival" in e.name.lower()]
+    seaport, seaport_eta = (arrivals[-1].location, arrivals[-1].date) if arrivals else (None, None)
     done = [e for e in events if not e.planned]
     return found(
         "cma", number, events, pod=data["LastDischargePort"] or None,
         eta=_date(eta) if eta and not eta.startswith("0001") else None,
+        seaport=seaport, seaport_eta=seaport_eta,
         delivered=bool(done) and done[-1].name.startswith("Gate in empty"),
     )
 

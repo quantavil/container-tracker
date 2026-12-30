@@ -39,9 +39,17 @@ def parse(reply: Any, number: str) -> Result:
             planned=date > today or "Intended" in name or "Estimated" in name,
         ))
     route = bill["GeneralTrackingInfo"]
+    pod = route.get("PortOfDischarge")
     eta = box.get("PodEtaDate") or route.get("FinalPodEtaDate")
+    port_arrivals = [
+        e for e in events
+        if pod and e.location == pod
+        and any(word in e.name for word in ("Estimated Time of Arrival", "Vessel Arrival", "Discharged"))
+    ]
+    seaport, seaport_eta = (port_arrivals[-1].location, port_arrivals[-1].date) if port_arrivals else (None, None)
     return found(
-        "msc", number, events, pod=route.get("PortOfDischarge"), eta=_iso(eta) if eta else None,
+        "msc", number, events, pod=pod, eta=_iso(eta) if eta else None,
+        seaport=seaport, seaport_eta=seaport_eta,
         delivered=bool(box.get("Delivered")),
     )
 
